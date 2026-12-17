@@ -19,3 +19,9 @@ jobs:
       - run: escriba --help
       - run: python -m unittest discover -s tests -v
       - run: bash -n scripts/instalar.sh && bash -n resumir-whatsapp.sh
+      - name: Validar pacote instalado fora do repositório
+        working-directory: ${{ runner.temp }}
+        run: |
+          echo '[00:00:05] Conferir o orçamento.' > exemplo.txt
+          escriba exemplo.txt --resumir --saida resultados
+          python -c "from docx import Document; assert 'orçamento' in Document('resultados/exemplo_resumo.docx').paragraphs[-1].text"

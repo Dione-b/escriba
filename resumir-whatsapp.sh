@@ -2,7 +2,7 @@
 set -euo pipefail
 raiz="$(cd -- "$(dirname -- "$0")" && pwd)"
 if (( $# == 0 )); then
-    echo "Uso: $0 ARQUIVO [--modelo small] [--gpu]" >&2
+    echo "Uso: $0 ARQUIVO [ARQUIVO ...] [opções]" >&2
     exit 2
 fi
 if [[ ! -x "$raiz/.venv/bin/python" ]]; then

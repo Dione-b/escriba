@@ -1,49 +1,55 @@
 """Transcrição de áudio em português com Faster Whisper."""
 
-import time
+import subprocess
+from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 
-def fmt(seg: float) -> str:
-    h, r = divmod(int(seg), 3600)
-    m, s = divmod(r, 60)
-    return f"{h:02d}:{m:02d}:{s:02d}"
+@dataclass(frozen=True)
+class Trecho:
+    inicio: float
+    fim: float
+    texto: str
 
 
-def transcrever(audio: Path, modelo: str, gpu: bool) -> Path:
+@lru_cache(maxsize=1)
+def carregar(modelo: str, gpu: bool):
     from faster_whisper import WhisperModel
 
     device, compute = ("cuda", "float16") if gpu else ("cpu", "int8")
-    print(f"Carregando modelo '{modelo}' ({device})...")
-    model = WhisperModel(modelo, device=device, compute_type=compute)
+    return WhisperModel(modelo, device=device, compute_type=compute)
 
+
+def decodificar(audio: Path):
     import av
+    import numpy as np
+
     entrada = str(audio.resolve())
-    if int(av.__version__.split(".")[0]) >= 19:
-        import subprocess
-        import numpy as np
+    if int(av.__version__.split(".")[0]) < 19:
+        return entrada
+    try:
         pcm = subprocess.check_output([
-            "ffmpeg", "-v", "error", "-i", entrada, "-ac", "1",
-            "-ar", "16000", "-f", "f32le", "-"
+            "ffmpeg", "-nostdin", "-v", "error", "-i", entrada,
+            "-ac", "1", "-ar", "16000", "-f", "f32le", "-"
         ])
-        entrada = np.frombuffer(pcm, dtype="<f4")
-    segments, info = model.transcribe(
-        entrada,
-        language="pt",
-        vad_filter=True,          # pula silêncios, acelera bastante
-        beam_size=5,
+    except FileNotFoundError as erro:
+        raise RuntimeError("Instale o FFmpeg e confira o PATH.") from erro
+    except subprocess.CalledProcessError as erro:
+        raise ValueError("O FFmpeg não conseguiu decodificar o áudio.") from erro
+    return np.frombuffer(pcm, dtype="<f4")
+
+
+def transcrever(audio: Path, modelo: str, gpu: bool) -> list[Trecho]:
+    entrada = decodificar(audio)
+    model = carregar(modelo, gpu)
+    segmentos, _ = model.transcribe(
+        entrada, language="pt", vad_filter=True, beam_size=5
     )
-    total = info.duration
-    saida = audio.with_suffix(".txt")
-    t0 = time.monotonic()
-
-    with saida.open("w", encoding="utf-8") as f:
-        for seg in segments:
-            linha = f"[{fmt(seg.start)}] {seg.text.strip()}"
-            f.write(linha + "\n")
-            f.flush()
-            pct = 100 * seg.end / total if total else 0
-            print(f"{pct:5.1f}%  {linha}")
-
-    print(f"\nPronto em {fmt(time.monotonic() - t0)} -> {saida}")
-    return saida
+    trechos = [
+        Trecho(float(s.start), float(s.end), s.text.strip())
+        for s in segmentos if s.text.strip()
+    ]
+    if not trechos:
+        raise ValueError("Nenhuma fala detectada.")
+    return trechos

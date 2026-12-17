@@ -33,16 +33,48 @@ Na primeira transcrição, o [Faster Whisper](https://github.com/SYSTRAN/faster-
 
 Por padrão, o Escriba usa CPU e filtra silêncios. Modelos maiores podem melhorar a precisão e exigem mais memória. Para executar sem ativar o ambiente criado pelo instalador, use `./resumir-whatsapp.sh "meu áudio.ogg"`. O script agora recebe o arquivo como argumento. A chamada original `python app.py` aceita os mesmos argumentos de `escriba`.
 
+## Lotes, legendas e integrações
+
+Para processar todas as gravações OGG de uma pasta, reutilizar o modelo e guardar os resultados separadamente, execute:
+
+```bash
+escriba dados/*.ogg --saida resultados --resumir --trechos 5 \
+  --formato txt --formato srt --formato json
+```
+
+Cada opção `--formato` inclui um formato na saída. Sem essa opção, o padrão é TXT. Ao pedir apenas SRT e DOCX, por exemplo, o TXT intermediário é descartado. Entradas TXT geram apenas DOCX e exigem `--resumir`.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| TXT | Fala com horário inicial em horas, minutos e segundos |
+| SRT | Legendas numeradas com início e fim em milissegundos |
+| JSON | Lista de objetos com `inicio` e `fim` em segundos e `texto` em UTF-8 |
+| DOCX | Resumo extrativo com até oito passagens por padrão |
+
+O limite de `--trechos` é um máximo. O resumo pode ser menor quando a gravação é curta ou contém passagens repetidas. As legendas seguem os segmentos do modelo e podem precisar de ajustes de leitura.
+
 ## Resultados
 
 Ao executar `escriba reunião.ogg --resumir`, você encontra dois arquivos na pasta da gravação.
 
 - **reunião.txt** contém um trecho por linha, como `[00:03:12] Vamos revisar o orçamento.`
-- **reunião_resumo.docx** reúne até oito passagens em ordem cronológica, com horários quando disponíveis.
+- **reunião_resumo.docx** reúne as passagens em ordem cronológica, com horários quando disponíveis.
 
 O resumo é extrativo. O Escriba divide o texto em partes e escolhe uma passagem de cada uma com base nas palavras recorrentes e específicas daquela parte. Revise a transcrição antes de usar o documento como ata.
 
-**Atenção** — Uma nova execução pode sobrescrever resultados com o mesmo nome. O terminal também exibe as falas. Guarde arquivos privados em `dados/`, pasta ignorada pelo Git, e evite compartilhar logs com conteúdo sensível.
+## Proteção de arquivos e automação
+
+Por padrão, o Escriba preserva arquivos existentes. Escolha outra pasta com `--saida` ou use `--sobrescrever` para substituir resultados. O programa gera todos os arquivos de cada entrada em uma pasta temporária antes de publicá-los. A publicação é atômica por arquivo. Uma falha de disco durante a publicação pode deixar apenas parte do conjunto atualizado. Sem `--sobrescrever`, o sistema de arquivos precisa aceitar links físicos.
+
+Se duas entradas gerarem o mesmo destino, o lote é recusado antes de começar. Em caso de erro de leitura ou transcrição de uma entrada, o programa continua com as demais. A saída padrão lista os caminhos gerados, um por linha. O progresso e os erros vão para a saída de erro. Os nomes dos arquivos aparecem no terminal, mas as falas ficam nos resultados.
+
+| Código de saída | Significado |
+| --- | --- |
+| 0 | Todas as entradas foram processadas |
+| 1 | Uma ou mais entradas falharam |
+| 2 | Argumentos inválidos ou conflito de caminhos |
+
+Guarde materiais privados em `dados/` e resultados em `resultados/`. O Git ignora essas pastas e as extensões de saída, inclusive JSON.
 
 ## Desenvolvimento
 

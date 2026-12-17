@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from docx import Document
 
-from escriba.audio import fmt
+from escriba.exportar import fmt
 from escriba.cli import main
 from escriba.resumo import resumir_transcricao
 
@@ -27,7 +27,7 @@ class TestEscriba(unittest.TestCase):
             resumir_transcricao(self.arquivo)
 
     def test_resumo_cronologico(self):
-        linhas = [f"[00:00:{i:02}] " + "projeto " * 65 for i in range(36)]
+        linhas = [f"[00:00:{i:02}] " + f"projeto{i} " * 65 for i in range(36)]
         self.arquivo.write_text("\n".join(linhas), encoding="utf-8-sig")
         resultado = Document(resumir_transcricao(self.arquivo))
         marcas = [p.text[:10] for p in resultado.paragraphs[2:]]
@@ -50,5 +50,6 @@ class TestEscriba(unittest.TestCase):
     def test_opcoes_audio(self, transcrever):
         audio = self.arquivo.with_suffix(".ogg")
         audio.touch()
+        transcrever.return_value = []
         main([str(audio), "--modelo", "medium", "--gpu"])
         transcrever.assert_called_once_with(audio, "medium", True)

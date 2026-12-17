@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "escriba"
-version = "0.1.0"
+version = "0.2.0"
 description = "Transcrição local em português e resumos extrativos em Word"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,3 +20,7 @@ escriba = "escriba.cli:main"
 
 [tool.setuptools]
 packages = ["escriba"]
+
+[project.urls]
+Repository = "https://github.com/Dione-b/escriba"
+Issues = "https://github.com/Dione-b/escriba/issues"

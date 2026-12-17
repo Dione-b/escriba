@@ -17,8 +17,10 @@ tudo um uma umas uns vai vamos você vocês vou certo acho colocar relação
 """.split())
 
 
-def resumir_transcricao(transcricao: Path) -> Path:
-    """Seleciona passagens representativas de até oito partes da transcrição."""
+def resumir_transcricao(
+    transcricao: Path, destino: Path | None = None, limite: int = 8
+) -> Path:
+    """Seleciona passagens representativas de diferentes partes da transcrição."""
     from docx import Document
 
     texto = transcricao.read_text(encoding="utf-8-sig")
@@ -52,7 +54,8 @@ def resumir_transcricao(transcricao: Path) -> Path:
     documento = Document()
     documento.add_heading("Resumo da transcrição", 0)
     documento.add_paragraph(transcricao.name)
-    partes = min(8, (len(blocos) + 3) // 4)
+    selecionados = set()
+    partes = min(limite, (len(blocos) + 3) // 4)
     for parte in range(partes):
         indices = range(parte * len(blocos) // partes,
                         (parte + 1) * len(blocos) // partes)
@@ -63,12 +66,16 @@ def resumir_transcricao(transcricao: Path) -> Path:
                          for t in termos[i])
             return pontos / len(blocos[i][1].split()) ** 0.5
 
-        horario, fala = blocos[max(indices, key=relevancia)]
+        candidatos = [i for i in indices if blocos[i][1].casefold() not in selecionados]
+        if not candidatos:
+            continue
+        horario, fala = blocos[max(candidatos, key=relevancia)]
+        selecionados.add(fala.casefold())
         paragrafo = documento.add_paragraph()
         if horario:
             paragrafo.add_run(f"[{horario}] ").bold = True
         paragrafo.add_run(fala)
 
-    destino = transcricao.with_name(f"{transcricao.stem}_resumo.docx")
+    destino = destino or transcricao.with_name(f"{transcricao.stem}_resumo.docx")
     documento.save(destino)
     return destino

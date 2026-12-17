@@ -28,3 +28,7 @@ dados/
 *.webm
 *.txt
 *.docx
+*.srt
+.ruff_cache/
+resultados/
+*.json
